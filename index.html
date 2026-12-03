@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>檔案管理</title>
+  <!-- Highlight.js 語法高亮 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #182939;
+      --bg-mid: #22384c;
+      --card-bg: #6b7c90;
+      --card-bg-dark: #58697d;
+      --card-surface: rgba(116, 134, 156, 0.32);
+      --mint: #72d5c7;
+      --mint-hover: #83e0d3;
+      --mint-text: #163038;
+      --white: #ffffff;
+      --text-main: #f1f5f9;
+      --text-soft: #cfd9e4;
+      --text-muted: #9eb0c4;
+      --danger: #ff7b7b;
+      --radius-card: 14px;
+      --radius-pill: 999px;
+      --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", sans-serif;
+      --font-mono: Consolas, "Cascadia Code", "Fira Code", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: radial-gradient(circle at 20% 15%, #263f56 0%, #192b3c 60%, #142331 100%);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(114, 213, 199, 0.55); }
+
+    .hidden { display: none !important; }
+
+    /* ==================== 膠囊按鈕系統 ==================== */
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      background: var(--card-bg);
+      color: var(--white);
+    }
+    .pill-btn:hover { background: #7b8da2; }
+    .pill-btn.mint {
+      background: var(--mint);
+      color: var(--mint-text);
+    }
+    .pill-btn.mint:hover { background: var(--mint-hover); }
+    .pill-btn.white {
+      background: var(--white);
+      color: #253b4e;
+    }
+    .pill-btn.white:hover { background: #eef6f5; }
+    .pill-btn.ghost {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--white);
+    }
+    .pill-btn.ghost:hover { background: rgba(255, 255, 255, 0.22); }
+    .pill-btn.danger {
+      background: rgba(255, 123, 123, 0.18);
+      color: #ffc2c2;
+    }
+    .pill-btn.danger:hover {
+      background: #e25d5d;
+      color: var(--white);
+    }
+    .pill-btn.sm { height: 26px; padding: 0 12px; font-size: 11px; }
+
+    /* 底線式輸入框（對應圖中 Login / Password 風格） */
+    .line-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.38);
+      padding: 8px 2px;
+      color: var(--white);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.18s;
+    }
+    .line-input::placeholder { color: rgba(255, 255, 255, 0.45); }
+    .line-input:focus { border-bottom-color: var(--mint); }
+
+    /* 純白膠囊搜尋欄 */
+    .search-pill-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-pill {
+      width: 100%;
+      height: 36px;
+      border-radius: 10px;
+      border: none;
+      background: var(--white);
+      color: #22384c;
+      padding: 0 36px 0 14px;
+      font-size: 13px;
+      outline: none;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+    }
+    .search-pill::placeholder { color: #7e8fa2; }
+    .search-icon {
+      position: absolute;
+      right: 12px;
+      color: #5b6d80;
+      pointer-events: none;
+    }
+
+    /* ==================== 登入畫面 ==================== */
+    #login-screen {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 360px;
+      background: rgba(107, 124, 144, 0.28);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 34px 30px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    .login-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--white);
+      margin-bottom: 6px;
+    }
+    .login-sub {
+      font-size: 13px;
+      color: var(--text-soft);
+      margin-bottom: 26px;
+    }
+    .config-warn {
+      margin-bottom: 18px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 210, 100, 0.15);
+      border: 1px solid rgba(255, 210, 100, 0.4);
+      color: #ffe39e;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .login-field { margin-bottom: 20px; }
+    .login-error { color: #ff9c9c; font-size: 12px; margin-bottom: 14px; }
+
+    /* ==================== 主畫面容器 ==================== */
+    #app-screen {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 20px 18px;
+      gap: 16px;
+    }
+
+    /* 頂部膠囊導覽列（對應圖最上方 Nav Bar） */
+    .top-nav {
+      height: 52px;
+      background: var(--card-bg);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 0 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      flex-shrink: 0;
+    }
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .brand {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--mint);
+    }
+
+    /* 進度條元件（對應圖中薄荷綠進度條） */
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .progress-track {
+      width: 160px;
+      height: 10px;
+      background: rgba(24, 41, 57, 0.35);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--mint);
+      border-radius: var(--radius-pill);
+      transition: width 0.25s ease;
+    }
+    .progress-text {
+      font-size: 12px;
+      color: var(--white);
+      font-weight: 500;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 100%;
+    }
+    .user-pill {
+      font-size: 12px;
+      color: #e2ecf5;
+      padding: 0 8px;
+    }
+    .nav-logout {
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 8px;
+      border: none;
+      background: var(--mint);
+      color: var(--mint-text);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .nav-logout:hover { background: var(--mint-hover); }
+
+    /* 三欄工作區 */
+    .main-grid {
+      flex: 1;
+      display: flex;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .card-panel {
+      background: rgba(107, 124, 144, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .panel-header {
+      padding: 14px 16px;
+      background: rgba(107, 124, 144, 0.45);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--white);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ==================== 左欄：資料夾（對應圖中 Dropdown 清單風格） ==================== */
+    .folder-panel { width: 240px; flex-shrink: 0; }
+    .folder-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+    .folder-item {
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      color: var(--text-soft);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      transition: background 0.14s, color 0.14s;
+    }
+    .folder-item:hover { background: rgba(255, 255, 255, 0.08); color: var(--white); }
+    .folder-item.active {
+      background: var(--mint);
+      color: var(--mint-text);
+      font-weight: 700;
+    }
+    .folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .folder-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: rgba(24, 41, 57, 0.28);
+      color: var(--white);
+      margin-left: 8px;
+    }
+    .folder-item.active .folder-badge {
+      background: rgba(22, 48, 56, 0.16);
+      color: var(--mint-text);
+    }
+    .folder-actions { display: none; gap: 4px; margin-left: 6px; }
+    .folder-item:hover .folder-badge { display: none; }
+    .folder-item:hover .folder-actions { display: flex; }
+    .mini-act {
+      border: none;
+      background: rgba(24, 41, 57, 0.35);
+      color: var(--white);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .mini-act:hover { background: rgba(24, 41, 57, 0.65); }
+
+    /* ==================== 中欄：題目清單 + 拖曳區 ==================== */
+    .problem-panel { width: 410px; flex-shrink: 0; position: relative; }
+    .problem-search-bar {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .problem-list { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+
+    .problem-row {
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(107, 124, 144, 0.35);
+      border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: all 0.15s;
+    }
+    .problem-row:hover { background: rgba(107, 124, 144, 0.52); }
+    .problem-row.selected {
+      background: rgba(114, 213, 199, 0.18);
+      border-color: var(--mint);
+    }
+
+    .problem-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+
+    /* 客製化圓角薄荷綠 Checkbox（對應圖中左側勾選框） */
+    .custom-check {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 20px; height: 20px;
+      border-radius: 6px;
+      background: rgba(24, 41, 57, 0.45);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .custom-check:checked {
+      background: var(--mint);
+      border-color: var(--mint);
+    }
+    .custom-check:checked::after {
+      content: "";
+      position: absolute;
+      left: 6px; top: 2px;
+      width: 5px; height: 10px;
+      border: solid var(--white);
+      border-width: 0 2.2px 2.2px 0;
+      transform: rotate(45deg);
+    }
+
+    .problem-title {
+      font-size: 13.5px;
+      color: var(--white);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .problem-title.done { text-decoration: line-through; color: var(--text-muted); }
+
+    .problem-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+
+    /* 語言膠囊標籤（對應圖中 Tag ON / Tag OFF） */
+    .lang-pill {
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .lang-py   { background: rgba(114, 213, 199, 0.22); color: #8ff0e2; }
+    .lang-cpp  { background: rgba(186, 165, 255, 0.22); color: #d5c7ff; }
+    .lang-java { background: rgba(255, 196, 130, 0.22); color: #ffd6a5; }
+
+    .drop-footer {
+      padding: 8px 12px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    #drop-overlay {
+      position: absolute; inset: 0; z-index: 30;
+      background: rgba(24, 41, 57, 0.85);
+      border: 2px dashed var(--mint);
+      border-radius: var(--radius-card);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+
+    /* ==================== 右欄：程式碼檢視區 ==================== */
+    .code-panel { flex: 1; min-width: 0; }
+    .code-empty {
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: var(--text-muted);
+      gap: 6px;
+    }
+    .code-body {
+      flex: 1;
+      background: #13212f;
+      overflow: auto;
+      display: flex;
+      align-items: flex-start;
+      user-select: text;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+    .line-numbers {
+      padding: 16px 12px 16px 16px;
+      text-align: right;
+      color: #5e748a;
+      border-right: 1px solid rgba(255, 255, 255, 0.07);
+      min-width: 48px;
+      white-space: pre;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .code-pre { margin: 0; flex: 1; min-width: 0; }
+    pre code.hljs {
+      padding: 16px 18px;
+      background: transparent !important;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+
+    /* 編輯模式 */
+    .edit-body {
+      flex: 1;
+      background: #13212f;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .edit-row { display: flex; gap: 10px; }
+    .ui-input, .ui-select, .ui-textarea {
+      width: 100%;
+      background: rgba(107, 124, 144, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: var(--white);
+      font-size: 13px;
+      outline: none;
+      font-family: var(--font-ui);
+    }
+    .ui-input:focus, .ui-select:focus, .ui-textarea:focus { border-color: var(--mint); }
+    .ui-select option { background: #1c2f42; color: var(--white); }
+    .ui-textarea {
+      flex: 1;
+      font-family: var(--font-mono);
+      line-height: 1.6;
+      resize: none;
+    }
+
+    /* ==================== Modal ==================== */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 40;
+      background: rgba(14, 24, 34, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .modal-card {
+      width: 620px; max-height: 86vh;
+      background: #23384c;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-body {
+      padding: 18px;
+      display: flex; flex-direction: column; gap: 14px;
+      flex: 1; overflow-y: auto;
+    }
+    .field-label { display: block; font-size: 12px; color: var(--text-soft); margin-bottom: 6px; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 60;
+      background: var(--mint);
+      color: var(--mint-text);
+      font-weight: 700;
+      font-size: 12.5px;
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      opacity: 0; pointer-events: none; transition: opacity 0.18s;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 登入畫面 ==================== -->
+  <div id="login-screen">
+    <div class="login-card">
+      <div class="login-title">CPE Tracker</div>
+      <div class="login-sub">請使用 Firebase 後台建立的帳號密碼登入</div>
+
+      <div id="config-warning" class="config-warn hidden">
+        尚未設定 <code>firebaseConfig</code>，請打開 <code>index.html</code> 貼上你的 Firebase 設定值。
+      </div>
+
+      <form id="login-form">
+        <div class="login-field">
+          <input id="login-email" type="email" required class="line-input" placeholder="Email" />
+        </div>
+        <div class="login-field">
+          <input id="login-password" type="password" required class="line-input" placeholder="Password" />
+        </div>
+        <div id="login-error" class="login-error hidden"></div>
+        <button type="submit" class="pill-btn mint" style="width:100%; height:38px; font-size:13px;">登入</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 主畫面 ==================== -->
+  <div id="app-screen" class="hidden">
+    <!-- 頂部導覽列 -->
+    <header class="top-nav">
+      <div class="nav-left">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span>AlgoBase</span>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+          <span id="progress-text" class="progress-text">尚未選擇資料夾</span>
+        </div>
+      </div>
+      <div class="nav-right">
+        <span id="user-email-display" class="user-pill"></span>
+        <button id="btn-logout" class="nav-logout">登出</button>
+      </div>
+    </header>
+
+    <!-- 三欄工作區 -->
+    <div class="main-grid">
+      <!-- 左欄：資料夾 -->
+      <aside class="card-panel folder-panel">
+        <div class="panel-header">
+          <span class="panel-title">資料夾</span>
+          <button id="btn-new-folder" class="pill-btn mint sm">+ 新增</button>
+        </div>
+        <div id="folder-list" class="folder-list"></div>
+      </aside>
+
+      <!-- 中欄：題目清單 + 拖曳區 -->
+      <section id="drop-zone" class="card-panel problem-panel">
+        <div id="drop-overlay" class="hidden">
+          <div style="color:#ffffff; font-weight:700; font-size:15px;">放開滑鼠即可匯入程式碼</div>
+          <div style="color:#72d5c7; font-size:12px; margin-top:6px;">支援 .py、.cpp、.java（可多選）</div>
+        </div>
+
+        <div class="panel-header">
+          <span id="current-folder-title" class="panel-title">請選擇資料夾</span>
+          <div style="display:flex; gap:6px;">
+            <label class="pill-btn ghost sm" title="匯入檔案">
+              匯入
+              <input id="file-input" type="file" multiple accept=".py,.cpp,.java" class="hidden" />
+            </label>
+            <button id="btn-add-problem" class="pill-btn white sm">+ 新增</button>
+          </div>
+        </div>
+
+        <div class="problem-search-bar">
+          <div class="search-pill-wrap">
+            <input id="search-input" type="text" class="search-pill" placeholder="Search 題目名稱..." />
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+          </div>
+        </div>
+
+        <div id="problem-list" class="problem-list"></div>
+
+        <div class="drop-footer">直接將 .py / .cpp / .java 拖進此區即可匯入</div>
+      </section>
+
+      <!-- 右欄：程式碼檢視 / 編輯 -->
+      <main class="card-panel code-panel">
+        <div id="code-empty-state" class="code-empty">
+          <div style="font-size:15px; color:#d8e3ee; font-weight:600;">尚未開啟程式碼</div>
+          <div style="font-size:12.5px;">點擊題目右側的「查看」即可在此檢視</div>
+        </div>
+
+        <div id="code-viewer-container" class="hidden" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+          <div class="panel-header">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+              <span id="viewer-title" class="panel-title"></span>
+              <span id="viewer-lang-badge" class="lang-pill"></span>
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <button id="btn-copy-code" class="pill-btn ghost sm">複製</button>
+              <button id="btn-toggle-edit" class="pill-btn mint sm">編輯</button>
+              <button id="btn-save-edit" class="pill-btn white sm hidden">儲存</button>
+              <button id="btn-delete-problem" class="pill-btn danger sm">刪除</button>
+            </div>
+          </div>
+
+          <!-- 檢視模式 -->
+          <div id="code-display-wrap" class="code-body">
+            <div id="line-numbers" class="line-numbers">1</div>
+            <pre class="code-pre"><code id="code-display"></code></pre>
+          </div>
+
+          <!-- 編輯模式 -->
+          <div id="code-edit-wrap" class="edit-body hidden">
+            <div class="edit-row">
+              <input id="edit-title-input" type="text" class="ui-input" placeholder="題目名稱" />
+              <select id="edit-lang-select" class="ui-select" style="width:150px;">
+                <option value="python">Python (.py)</option>
+                <option value="cpp">C++ (.cpp)</option>
+                <option value="java">Java (.java)</option>
+              </select>
+            </div>
+            <textarea id="edit-code-textarea" spellcheck="false" class="ui-textarea"></textarea>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== 手動新增題目彈窗 ==================== -->
+  <div id="modal-add-problem" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="panel-header">
+        <span class="panel-title">手動新增題目</span>
+        <button id="btn-close-modal" class="pill-btn ghost sm">✕</button>
+      </div>
+      <form id="form-add-problem" class="modal-body">
+        <div class="edit-row">
+          <div style="flex:1;">
+            <label class="field-label">題目名稱</label>
+            <input id="new-problem-title" type="text" required class="ui-input" placeholder="例如：UVa 100 - The 3n + 1 problem" />
+          </div>
+          <div style="width:150px;">
+            <label class="field-label">程式語言</label>
+            <select id="new-problem-lang" class="ui-select">
+              <option value="python">Python (.py)</option>
+              <option value="cpp">C++ (.cpp)</option>
+              <option value="java">Java (.java)</option>
+            </select>
+          </div>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column;">
+          <label class="field-label">程式碼</label>
+          <textarea id="new-problem-code" rows="12" spellcheck="false" class="ui-textarea" placeholder="在此貼上程式碼..."></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" id="btn-cancel-modal" class="pill-btn ghost">取消</button>
+          <button type="submit" class="pill-btn mint">儲存題目</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <!-- ==================== Firebase 與應用程式邏輯 ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, updateDoc, deleteDoc, doc,
+      onSnapshot, serverTimestamp, writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // =====================================================================
+    // 【請替換這裡】貼上你從 Firebase Console 複製的 firebaseConfig
+    // =====================================================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyAhUpqn4zjz-CdWUE370Yhpuh7PwGVTFk4",
+        authDomain: "cpe-tracker-dd2f8.firebaseapp.com",
+        projectId: "cpe-tracker-dd2f8",
+        storageBucket: "cpe-tracker-dd2f8.firebasestorage.app",
+        messagingSenderId: "480071817378",
+        appId: "1:480071817378:web:9adfe669e14695c7b31ffb",
+        measurementId: "G-EKPJKWBXM7"
+    };
+
+    if (firebaseConfig.apiKey === "YOUR_API_KEY") {
+      document.getElementById("config-warning").classList.remove("hidden");
+    }
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let folders = [];
+    let problems = [];
+    let activeFolderId = null;
+    let activeProblemId = null;
+    let isEditing = false;
+    let unsubFolders = null;
+    let unsubProblems = null;
+
+    const LANG_META = {
+      python: { label: "PY", ext: ".py", cls: "lang-py" },
+      cpp:    { label: "C++", ext: ".cpp", cls: "lang-cpp" },
+      java:   { label: "JAVA", ext: ".java", cls: "lang-java" }
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = el("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+    }
+
+    function enableTabIndent(textarea) {
+      textarea.addEventListener("keydown", (e) => {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const start = textarea.selectionStart;
+          const end = textarea.selectionEnd;
+          textarea.value = textarea.value.substring(0, start) + "    " + textarea.value.substring(end);
+          textarea.selectionStart = textarea.selectionEnd = start + 4;
+        }
+      });
+    }
+    enableTabIndent(el("edit-code-textarea"));
+    enableTabIndent(el("new-problem-code"));
+
+    // ==================== 登入 / 登出 ====================
+    el("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      el("login-error").classList.add("hidden");
+      try {
+        await signInWithEmailAndPassword(auth, el("login-email").value.trim(), el("login-password").value);
+      } catch {
+        el("login-error").textContent = "登入失敗，請確認帳號密碼或 firebaseConfig。";
+        el("login-error").classList.remove("hidden");
+      }
+    });
+
+    el("btn-logout").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        el("login-screen").classList.add("hidden");
+        el("app-screen").classList.remove("hidden");
+        el("user-email-display").textContent = user.email;
+        startRealtimeSync();
+      } else {
+        el("login-screen").classList.remove("hidden");
+        el("app-screen").classList.add("hidden");
+        stopRealtimeSync();
+      }
+    });
+
+    // ==================== Firestore 即時同步 ====================
+    function startRealtimeSync() {
+      unsubFolders = onSnapshot(collection(db, "folders"), (snap) => {
+        folders = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+
+        if (!activeFolderId && folders.length > 0) activeFolderId = folders[0].id;
+        else if (activeFolderId && !folders.some((f) => f.id === activeFolderId)) {
+          activeFolderId = folders[0]?.id || null;
+        }
+        renderAll();
+      });
+
+      unsubProblems = onSnapshot(collection(db, "problems"), (snap) => {
+        problems = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+        renderAll();
+      });
+    }
+
+    function stopRealtimeSync() {
+      if (unsubFolders) unsubFolders();
+      if (unsubProblems) unsubProblems();
+      folders = [];
+      problems = [];
+      activeFolderId = null;
+      activeProblemId = null;
+    }
+
+    function renderAll() {
+      renderFolders();
+      renderProblems();
+      renderCodeViewer();
+    }
+
+    // ==================== 左欄：資料夾 ====================
+    function renderFolders() {
+      const container = el("folder-list");
+      container.innerHTML = "";
+
+      if (folders.length === 0) {
+        container.innerHTML = `<div style="padding:20px; text-align:center; font-size:12px; color:#9eb0c4;">尚無資料夾，點上方 + 新增</div>`;
+        return;
+      }
+
+      folders.forEach((folder) => {
+        const list = problems.filter((p) => p.folderId === folder.id);
+        const done = list.filter((p) => p.completed).length;
+        const isActive = folder.id === activeFolderId;
+
+        const row = document.createElement("div");
+        row.className = `folder-item ${isActive ? "active" : ""}`;
+        row.innerHTML = `
+          <span class="folder-name"></span>
+          <span class="folder-badge">${done}/${list.length}</span>
+          <div class="folder-actions">
+            <button data-action="rename" class="mini-act" title="重新命名">改</button>
+            <button data-action="delete" class="mini-act" title="刪除">✕</button>
+          </div>
+        `;
+        row.querySelector(".folder-name").textContent = folder.name;
+
+        row.addEventListener("click", (e) => {
+          const action = e.target.dataset.action;
+          if (action === "rename") { e.stopPropagation(); renameFolder(folder); }
+          else if (action === "delete") { e.stopPropagation(); deleteFolder(folder); }
+          else { activeFolderId = folder.id; isEditing = false; renderAll(); }
+        });
+        container.appendChild(row);
+      });
+    }
+
+    el("btn-new-folder").addEventListener("click", async () => {
+      const name = prompt("輸入新資料夾名稱（例如：CPE 49題、UVa）：");
+      if (!name || !name.trim()) return;
+      const docRef = await addDoc(collection(db, "folders"), {
+        name: name.trim(),
+        createdAt: serverTimestamp()
+      });
+      activeFolderId = docRef.id;
+      showToast(`已建立「${name.trim()}」`);
+    });
+
+    async function renameFolder(folder) {
+      const newName = prompt("輸入新的資料夾名稱：", folder.name);
+      if (!newName || !newName.trim() || newName.trim() === folder.name) return;
+      await updateDoc(doc(db, "folders", folder.id), { name: newName.trim() });
+      showToast("已重新命名");
+    }
+
+    async function deleteFolder(folder) {
+      const count = problems.filter((p) => p.folderId === folder.id).length;
+      const msg = count > 0
+        ? `確定刪除「${folder.name}」？裡面的 ${count} 道題目也會一併刪除。`
+        : `確定刪除「${folder.name}」？`;
+      if (!confirm(msg)) return;
+
+      const batch = writeBatch(db);
+      batch.delete(doc(db, "folders", folder.id));
+      problems.filter((p) => p.folderId === folder.id).forEach((p) => batch.delete(doc(db, "problems", p.id)));
+      await batch.commit();
+      if (activeProblemId && problems.find((p) => p.id === activeProblemId)?.folderId === folder.id) {
+        activeProblemId = null;
+      }
+      showToast("已刪除資料夾");
+    }
+
+    // ==================== 中欄：題目清單 ====================
+    el("search-input").addEventListener("input", renderProblems);
+
+    function renderProblems() {
+      const folder = folders.find((f) => f.id === activeFolderId);
+      const container = el("problem-list");
+      container.innerHTML = "";
+
+      if (!folder) {
+        el("current-folder-title").textContent = "請先建立資料夾";
+        el("progress-fill").style.width = "0%";
+        el("progress-text").textContent = "尚未選擇資料夾";
+        return;
+      }
+
+      const keyword = el("search-input").value.trim().toLowerCase();
+      const folderProblems = problems.filter((p) => p.folderId === folder.id);
+      const done = folderProblems.filter((p) => p.completed).length;
+      const pct = folderProblems.length ? Math.round((done / folderProblems.length) * 100) : 0;
+
+      el("current-folder-title").textContent = folder.name;
+      el("progress-fill").style.width = `${pct}%`;
+      el("progress-text").textContent = `${folder.name}：${done} / ${folderProblems.length} (${pct}%)`;
+
+      const filtered = folderProblems.filter((p) => p.title.toLowerCase().includes(keyword));
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="padding:30px 12px; text-align:center; color:#9eb0c4; font-size:12.5px;">目前沒有題目，可直接拖曳 .py / .cpp / .java 進來</div>`;
+        return;
+      }
+
+      filtered.forEach((prob) => {
+        const isSelected = prob.id === activeProblemId;
+        const lang = LANG_META[prob.language] || LANG_META.python;
+
+        const row = document.createElement("div");
+        row.className = `problem-row ${isSelected ? "selected" : ""}`;
+        row.innerHTML = `
+          <div class="problem-left">
+            <input type="checkbox" class="custom-check" ${prob.completed ? "checked" : ""} />
+            <span class="problem-title ${prob.completed ? "done" : ""}"></span>
+          </div>
+          <div class="problem-right">
+            <span class="lang-pill ${lang.cls}">${lang.label}</span>
+            <button class="pill-btn sm ${isSelected ? "mint" : "ghost"} btn-view">查看</button>
+          </div>
+        `;
+        row.querySelector(".problem-title").textContent = prob.title;
+
+        row.querySelector(".custom-check").addEventListener("change", async (e) => {
+          await updateDoc(doc(db, "problems", prob.id), { completed: e.target.checked });
+        });
+
+        row.querySelector(".btn-view").addEventListener("click", () => {
+          activeProblemId = prob.id;
+          isEditing = false;
+          renderProblems();
+          renderCodeViewer();
+        });
+
+        container.appendChild(row);
+      });
+    }
+
+    // ==================== 拖曳與檔案匯入 ====================
+    const EXT_TO_LANG = { py: "python", cpp: "cpp", java: "java" };
+
+    async function handleFiles(fileList) {
+      if (!activeFolderId) return alert("請先在左側新增並選擇一個資料夾！");
+      let imported = 0, skipped = 0;
+
+      for (const file of fileList) {
+        const parts = file.name.split(".");
+        const ext = parts.length > 1 ? parts.pop().toLowerCase() : "";
+        const lang = EXT_TO_LANG[ext];
+        if (!lang) { skipped++; continue; }
+
+        const title = parts.join(".");
+        const code = await file.text();
+        const docRef = await addDoc(collection(db, "problems"), {
+          folderId: activeFolderId,
+          title,
+          language: lang,
+          code,
+          completed: false,
+          updatedAt: serverTimestamp()
+        });
+        activeProblemId = docRef.id;
+        imported++;
+      }
+
+      if (imported > 0 && skipped === 0) showToast(`已匯入 ${imported} 個檔案`);
+      else if (imported > 0) showToast(`已匯入 ${imported} 個，略過 ${skipped} 個不支援格式`);
+      else if (skipped > 0) showToast("僅支援 .py、.cpp、.java 檔案");
+    }
+
+    const dropZone = el("drop-zone");
+    const dropOverlay = el("drop-overlay");
+    let dragCounter = 0;
+
+    dropZone.addEventListener("dragenter", (e) => { e.preventDefault(); dragCounter++; dropOverlay.classList.remove("hidden"); });
+    dropZone.addEventListener("dragover", (e) => e.preventDefault());
+    dropZone.addEventListener("dragleave", (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) { dragCounter = 0; dropOverlay.classList.add("hidden"); }
+    });
+    dropZone.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.add("hidden");
+      if (e.dataTransfer.files?.length) await handleFiles(e.dataTransfer.files);
+    });
+
+    el("file-input").addEventListener("change", async (e) => {
+      if (e.target.files?.length) { await handleFiles(e.target.files); e.target.value = ""; }
+    });
+
+    // ==================== 手動新增彈窗 ====================
+    el("btn-add-problem").addEventListener("click", () => {
+      if (!activeFolderId) return alert("請先在左側新增並選擇一個資料夾！");
+      el("form-add-problem").reset();
+      el("modal-add-problem").classList.remove("hidden");
+    });
+
+    const closeModal = () => el("modal-add-problem").classList.add("hidden");
+    el("btn-close-modal").addEventListener("click", closeModal);
+    el("btn-cancel-modal").addEventListener("click", closeModal);
+
+    el("form-add-problem").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const docRef = await addDoc(collection(db, "problems"), {
+        folderId: activeFolderId,
+        title: el("new-problem-title").value.trim(),
+        language: el("new-problem-lang").value,
+        code: el("new-problem-code").value,
+        completed: false,
+        updatedAt: serverTimestamp()
+      });
+      activeProblemId = docRef.id;
+      closeModal();
+      showToast("已新增題目");
+    });
+
+    // ==================== 右欄：程式碼檢視 ====================
+    function renderCodeViewer() {
+      const prob = problems.find((p) => p.id === activeProblemId);
+      if (!prob) {
+        el("code-empty-state").classList.remove("hidden");
+        el("code-viewer-container").classList.add("hidden");
+        return;
+      }
+
+      el("code-empty-state").classList.add("hidden");
+      el("code-viewer-container").classList.remove("hidden");
+
+      const lang = LANG_META[prob.language] || LANG_META.python;
+      el("viewer-title").textContent = `${prob.title}${lang.ext}`;
+      el("viewer-lang-badge").textContent = lang.label;
+      el("viewer-lang-badge").className = `lang-pill ${lang.cls}`;
+
+      if (isEditing) {
+        el("code-display-wrap").classList.add("hidden");
+        el("code-edit-wrap").classList.remove("hidden");
+        el("btn-toggle-edit").textContent = "取消";
+        el("btn-save-edit").classList.remove("hidden");
+      } else {
+        el("code-display-wrap").classList.remove("hidden");
+        el("code-edit-wrap").classList.add("hidden");
+        el("btn-toggle-edit").textContent = "編輯";
+        el("btn-save-edit").classList.add("hidden");
+
+        const rawCode = prob.code || "// 尚未填寫程式碼";
+        const lineCount = rawCode.split("\n").length;
+        el("line-numbers").textContent = Array.from({ length: lineCount }, (_, i) => i + 1).join("\n");
+
+        const codeEl = el("code-display");
+        delete codeEl.dataset.highlighted;
+        codeEl.className = `language-${prob.language}`;
+        codeEl.textContent = rawCode;
+        hljs.highlightElement(codeEl);
+      }
+    }
+
+    el("btn-copy-code").addEventListener("click", async () => {
+      const prob = problems.find((p) => p.id === activeProblemId);
+      if (!prob) return;
+      await navigator.clipboard.writeText(prob.code || "");
+      showToast("已複製程式碼");
+    });
+
+    el("btn-toggle-edit").addEventListener("click", () => {
+      const prob = problems.find((p) => p.id === activeProblemId);
+      if (!prob) return;
+      isEditing = !isEditing;
+      if (isEditing) {
+        el("edit-title-input").value = prob.title;
+        el("edit-lang-select").value = prob.language;
+        el("edit-code-textarea").value = prob.code || "";
+      }
+      renderCodeViewer();
+    });
+
+    el("btn-save-edit").addEventListener("click", async () => {
+      const prob = problems.find((p) => p.id === activeProblemId);
+      if (!prob) return;
+      const newTitle = el("edit-title-input").value.trim();
+      if (!newTitle) return alert("題目名稱不能為空");
+
+      await updateDoc(doc(db, "problems", prob.id), {
+        title: newTitle,
+        language: el("edit-lang-select").value,
+        code: el("edit-code-textarea").value,
+        updatedAt: serverTimestamp()
+      });
+      isEditing = false;
+      showToast("已儲存變更");
+      renderCodeViewer();
+    });
+
+    el("btn-delete-problem").addEventListener("click", async () => {
+      const prob = problems.find((p) => p.id === activeProblemId);
+      if (!prob) return;
+      if (!confirm(`確定刪除「${prob.title}」？`)) return;
+      await deleteDoc(doc(db, "problems", prob.id));
+      activeProblemId = null;
+      isEditing = false;
+      showToast("已刪除題目");
+    });
+  </script>
+</body>
+</html>
